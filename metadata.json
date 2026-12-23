@@ -1,0 +1,6 @@
+{
+  "name": "Privacy Screen",
+  "description": "Keep your screen awake and visible while blocking unauthorized touch interactions, with full or partial privacy blur, Quick Settings tile, and biometric or PIN unlock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

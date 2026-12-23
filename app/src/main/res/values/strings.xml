@@ -1,0 +1,41 @@
+<resources>
+    <string name="app_name">Privacy Screen</string>
+    <string name="qs_tile_label">Privacy Screen</string>
+    <string name="qs_tile_subtitle_active">قفل لمس فعال است</string>
+    <string name="qs_tile_subtitle_inactive">ضربه برای قفل صفحه</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">داشبورد</string>
+    <string name="nav_blur_zones">ناحیه محو</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Hero & Status -->
+    <string name="hero_subtitle">سپر شفاف لمس و حریم خصوصی نمایشگر</string>
+    <string name="status_locked">سپر حفاظتی فعال است</string>
+    <string name="status_ready">آماده فعال‌سازی</string>
+    <string name="status_needs_permission">نیاز به مجوز نمایش روی اپ‌ها</string>
+    <string name="action_activate_shield">فعال‌سازی قفل صفحه</string>
+    <string name="action_unlock_shield">بازگشایی قفل با بیومتریک</string>
+    <string name="action_grant_overlay">اعطای مجوز نمایش</string>
+    <string name="action_add_tile">افزودن به کنترل سنتر</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">وضعیت قفل Privacy Screen</string>
+    <string name="notif_channel_desc">اعلان دائمی هنگام فعال بودن سپر شفاف و بیدار نگه داشتن صفحه</string>
+    <string name="notif_title_locked">Privacy Screen فعال است</string>
+    <string name="notif_body_unlimited">صفحه روشن و قفل لمس نامحدود فعال است • برای بازگشایی لمس کنید</string>
+    <string name="notif_body_timed">صفحه روشن و قفل لمس فعال است (%1$s باقی‌مانده)</string>
+
+    <!-- Biometric Prompt -->
+    <string name="bio_title">بازگشایی Privacy Screen</string>
+    <string name="bio_subtitle">اثر انگشت، چهره یا رمز گوشی را تأیید کنید</string>
+    <string name="bio_negative_pin">ورود با رمز برنامه</string>
+    <string name="bio_negative_cancel">انصراف</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_hero_backdrop">پس‌زمینه سپر شیشه‌ای حریم خصوصی</string>
+    <string name="cd_lock_status_icon">آیکون وضعیت قفل صفحه</string>
+    <string name="cd_add_zone">افزودن ناحیه محو جدید</string>
+    <string name="cd_delete_zone">حذف ناحیه محو</string>
+    <string name="cd_pin_backspace">پاک کردن رقم قبلی</string>
+</resources>
