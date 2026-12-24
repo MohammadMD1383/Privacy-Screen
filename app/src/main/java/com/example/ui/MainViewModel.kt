@@ -1,16 +1,11 @@
 package com.example.ui
 
-import android.Manifest
 import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import android.view.WindowManager
 import androidx.biometric.BiometricManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BlurMode
@@ -19,10 +14,9 @@ import com.example.data.PrivacyPreferencesRepository
 import com.example.data.PrivacySettings
 import com.example.data.ScreenTimeoutOption
 import com.example.data.UnlockTrigger
-import com.example.service.BiometricUnlockActivity
 import com.example.service.OverlayRuntimeSnapshot
 import com.example.service.OverlayRuntimeState
-import com.example.service.PrivacyOverlayService
+import com.example.service.PrivacyLockService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,8 +28,8 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 data class DeviceCapabilitiesState(
+    /** The accessibility service that does the locking is switched on and running. */
     val isLockServiceEnabled: Boolean = false,
-    val hasNotificationPermission: Boolean = true,
     val hasBiometricEnrolled: Boolean = false,
     val isDeviceSecure: Boolean = false,
     val supportsCrossWindowBlur: Boolean = false,
@@ -64,7 +58,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         PrivacyUiState(
             settings = settings,
             runtime = runtime,
-            capabilities = caps,
+            capabilities = caps.copy(isLockServiceEnabled = runtime.isServiceConnected),
             snackbarMessage = message
         )
     }.stateIn(
@@ -86,27 +80,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun activateShield() {
-        val context = getApplication<Application>()
         refreshCapabilities()
-        if (!Settings.canDrawOverlays(context)) {
-            postMessage("ابتدا مجوز نمایش روی سایر برنامه‌ها را فعال کنید.")
-            return
+        viewModelScope.launch {
+            when (PrivacyLockService.startLock()) {
+                PrivacyLockService.StartResult.LOCKED -> Unit
+                PrivacyLockService.StartResult.SERVICE_DISABLED ->
+                    postMessage("ابتدا سرویس دسترس‌پذیری Privacy Screen را فعال کنید.")
+                PrivacyLockService.StartResult.NO_CREDENTIAL ->
+                    postMessage("ابتدا برای گوشی قفل صفحه، اثر انگشت یا رمز برنامه تنظیم کنید تا بتوانید قفل را باز کنید.")
+                PrivacyLockService.StartResult.FAILED ->
+                    postMessage("اندروید اجازه نمایش قفل را نداد. سرویس دسترس‌پذیری را یک بار خاموش و روشن کنید.")
+            }
         }
-        PrivacyOverlayService.startLock(context)
     }
 
-    fun requestUnlock() {
-        val context = getApplication<Application>()
-        if (!OverlayRuntimeState.state.value.isLocked) return
-        val intent = Intent(context, BiometricUnlockActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-            )
-        }
-        context.startActivity(intent)
-    }
+    fun requestUnlock() = PrivacyLockService.requestUnlock()
 
     fun setBlurMode(mode: BlurMode) {
         viewModelScope.launch { repository.setBlurMode(mode) }
@@ -243,16 +231,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun readDeviceCapabilities(app: Application): DeviceCapabilitiesState {
-        val canOverlay = Settings.canDrawOverlays(app)
-        val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                app,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-
         val bioManager = BiometricManager.from(app)
         val hasBio = bioManager.canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -272,8 +250,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         return DeviceCapabilitiesState(
-            isLockServiceEnabled = canOverlay,
-            hasNotificationPermission = hasNotif,
             hasBiometricEnrolled = hasBio,
             isDeviceSecure = isSecure,
             supportsCrossWindowBlur = crossWindowBlur

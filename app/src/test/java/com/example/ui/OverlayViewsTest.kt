@@ -3,6 +3,7 @@ package com.example.ui
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,7 +11,6 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.PinSecurityManager
 import com.example.data.UnlockTrigger
@@ -31,7 +31,7 @@ import java.time.Duration
 
 /** Runs the overlay views the way the shield does: in a bare window with no activity behind it. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = [24, 30, 36], qualifiers = "w412dp-h915dp-xhdpi")
 class OverlayViewsTest {
 
     @get:Rule
@@ -69,8 +69,39 @@ class OverlayViewsTest {
                 rule.onNodeWithText("برای باز کردن، دو ضربه بزنید").assertIsDisplayed()
             }.isSuccess
         }
-        rule.runOnUiThread { root.removeView(hud) }
-        assertEquals(Lifecycle.State.DESTROYED, hud.lifecycle.currentState)
+    }
+
+    @Test
+    fun `views keep working after the shield takes its window down and puts it back`() {
+        openWindow()
+        rule.runOnUiThread {
+            root.addView(LockHudView(context, UnlockTrigger.DOUBLE_TAP, stealth = false) {}, FrameLayout.LayoutParams(-2, -2))
+        }
+        rule.onNodeWithTag("lock_hud").assertIsDisplayed()
+        repeat(2) {
+            rule.runOnUiThread { windows.removeViewImmediate(root) }
+            openWindow()
+            rule.onNodeWithTag("lock_hud").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `only the beacon sign takes touches from the shield`() {
+        openWindow()
+        UnlockTrigger.entries.forEach { trigger ->
+            lateinit var hud: LockHudView
+            rule.runOnUiThread {
+                root.removeAllViews()
+                hud = LockHudView(context, trigger, stealth = false) {}
+                root.addView(hud, FrameLayout.LayoutParams(-2, -2))
+            }
+            rule.onNodeWithTag("lock_hud").assertIsDisplayed()
+            val taken = rule.runOnUiThread {
+                val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, hud.width / 2f, hud.height / 2f, 0)
+                hud.dispatchTouchEvent(down)
+            }
+            assertEquals("$trigger", trigger == UnlockTrigger.FLOATING_BEACON, taken)
+        }
     }
 
     @Test
@@ -78,14 +109,13 @@ class OverlayViewsTest {
         var unlocks = 0
         openWindow()
         rule.runOnUiThread {
-            root.addView(BlurZoneView(context, 0.6f), FrameLayout.LayoutParams(300, 200))
+            root.addView(BlurZoneView(context), FrameLayout.LayoutParams(300, 200))
             root.addView(
                 OverlayPinPadView(
                     context = context,
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
                     storedPinHash = PinSecurityManager.hashPin("4826"),
                     hasBiometricOption = true,
-                    isEmergencyNoSecurityMode = false,
                     onUnlocked = { unlocks++ },
                     onRequestBiometric = {},
                     onDismiss = {}

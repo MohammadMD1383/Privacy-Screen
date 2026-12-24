@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.data.BlurMode
 import com.example.data.BlurRegion
+import com.example.data.PrivacySettings
+import com.example.service.ShieldWindows
 
 /**
  * A phone showing a video upload, with the chosen blur applied to it for real. Works at any size,
@@ -45,6 +47,7 @@ fun PhonePreview(
     blurIntensityPx: Int,
     frostOpacity: Float,
     modifier: Modifier = Modifier,
+    blurSupported: Boolean = true,
     cornerRadius: Dp = 32.dp,
     borderWidth: Dp = 4.dp,
     overlay: @Composable BoxWithConstraintsScope.() -> Unit = {}
@@ -67,13 +70,13 @@ fun PhonePreview(
             when (mode) {
                 BlurMode.TRANSPARENT -> Unit
                 BlurMode.FULL_BLUR -> Frosted(
-                    blur, frostOpacity, screenW, screenH, 0.dp, 0.dp, Modifier.fillMaxSize()
+                    blur, frostOpacity, blurSupported, screenW, screenH, 0.dp, 0.dp, Modifier.fillMaxSize()
                 )
                 BlurMode.PARTIAL_BLUR -> regions.filter { it.isEnabled }.forEach { r ->
                     val x = screenW * r.left
                     val y = screenH * r.top
                     Frosted(
-                        blur, frostOpacity, screenW, screenH, x, y,
+                        blur, frostOpacity, blurSupported, screenW, screenH, x, y,
                         Modifier
                             .offset(x, y)
                             .size(screenW * (r.right - r.left), screenH * (r.bottom - r.top))
@@ -87,19 +90,19 @@ fun PhonePreview(
     }
 }
 
-/** The part of the sample screen under this box, blurred and tinted. */
+/** The part of the sample screen under this box, with the same blur and tint the lock uses. */
 @Composable
 private fun Frosted(
     blur: Dp,
     frostOpacity: Float,
+    blurSupported: Boolean,
     screenW: Dp,
     screenH: Dp,
     x: Dp,
     y: Dp,
     modifier: Modifier
 ) {
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val tint = MaterialTheme.colorScheme.surfaceContainerHighest
+    val canBlur = blurSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     Box(modifier) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest))
         if (canBlur) {
@@ -109,8 +112,8 @@ private fun Frosted(
                     .blur(blur, BlurredEdgeTreatment.Rectangle)
             )
         }
-        val alpha = if (canBlur) frostOpacity else maxOf(frostOpacity, 0.92f)
-        Box(Modifier.fillMaxSize().background(tint.copy(alpha = alpha)))
+        val settings = PrivacySettings(frostOpacity = frostOpacity)
+        Box(Modifier.fillMaxSize().background(Color(ShieldWindows.frostColor(settings, canBlur))))
     }
 }
 

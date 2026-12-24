@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -37,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.LockEmblem
 import com.example.ui.components.PinEntry
@@ -49,12 +47,10 @@ internal fun UnlockPanel(
     message: PinMessage,
     checking: Boolean,
     unlocked: Boolean,
-    showKeypad: Boolean,
     showBiometric: Boolean,
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     onSubmit: () -> Unit,
-    onUnlockWithoutPin: () -> Unit,
     onBiometric: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -98,33 +94,15 @@ internal fun UnlockPanel(
                         color = colors.onSurface,
                         modifier = Modifier.padding(top = 12.dp)
                     )
-                    if (showKeypad) {
-                        PinEntry(
-                            length = pinLength,
-                            message = message,
-                            checking = checking,
-                            enabled = !unlocked,
-                            onDigit = onDigit,
-                            onBackspace = onBackspace,
-                            onSubmit = onSubmit
-                        )
-                    } else {
-                        Text(
-                            text = "روی این گوشی قفل یا رمزی تنظیم نشده است.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                        Button(
-                            onClick = onUnlockWithoutPin,
-                            shapes = ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-                            modifier = Modifier
-                                .padding(top = 24.dp)
-                                .fillMaxWidth()
-                                .heightIn(min = ButtonDefaults.MediumContainerHeight)
-                                .testTag("unlock_without_pin")
-                        ) { Text("باز کردن صفحه", style = MaterialTheme.typography.titleMedium) }
-                    }
+                    PinEntry(
+                        length = pinLength,
+                        message = message,
+                        checking = checking,
+                        enabled = !unlocked,
+                        onDigit = onDigit,
+                        onBackspace = onBackspace,
+                        onSubmit = onSubmit
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         itemVerticalAlignment = Alignment.CenterVertically,

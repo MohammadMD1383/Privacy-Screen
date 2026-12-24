@@ -80,7 +80,7 @@ fun SettingsScreen(
     onToggleStealthIndicator: (Boolean) -> Unit,
     onSaveCustomPin: (String) -> Unit,
     onClearCustomPin: () -> Unit,
-    onOpenLockServiceSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier
@@ -186,7 +186,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.AccessibilityNew,
                     title = "دسترس‌پذیری",
                     body = "روشن یا خاموش کردن اجازه‌ی قفل لمس",
-                    onClick = onOpenLockServiceSettings,
+                    onClick = onOpenAccessibilitySettings,
                     index = 0,
                     count = 2,
                     tag = "open_lock_service_settings"

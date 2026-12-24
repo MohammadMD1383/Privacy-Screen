@@ -139,6 +139,7 @@ fun BlurZonesScreen(
                         regions = regions,
                         blurIntensityPx = intensity.roundToInt(),
                         frostOpacity = opacity,
+                        blurSupported = uiState.capabilities.supportsCrossWindowBlur,
                         modifier = Modifier
                             .width(232.dp)
                             .aspectRatio(ratio)
@@ -214,8 +215,8 @@ fun BlurZonesScreen(
                         )
                         if (!uiState.capabilities.supportsCrossWindowBlur) {
                             Text(
-                                text = "این گوشی محو کردن زنده را پشتیبانی نمی‌کند. " +
-                                    "به جای آن یک لایه‌ی مات کشیده می‌شود، پس پررنگی را بالا ببرید.",
+                                text = "محو کردن زنده الان در این گوشی کار نمی‌کند، " +
+                                    "مثلاً چون ذخیره‌ی باتری روشن است. به جای آن یک لایه‌ی کاملاً تیره کشیده می‌شود.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.padding(top = 16.dp)

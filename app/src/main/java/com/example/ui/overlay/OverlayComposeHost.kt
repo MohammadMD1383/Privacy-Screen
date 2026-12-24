@@ -9,7 +9,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -22,25 +21,17 @@ import com.example.ui.theme.PrivacyScreenTheme
 
 /**
  * Lets Compose run in a window that belongs to a service. Compose expects an activity to supply a
- * lifecycle, and a window shown over other apps has none, so this view supplies its own: running
- * while attached, destroyed when removed. Add it once; it cannot be attached again after removal.
+ * lifecycle, and a window shown over other apps has none, so this view supplies one.
+ *
+ * The shield takes its views out of the window and puts them back, for example on rotation. A
+ * destroyed lifecycle cannot restart, so each attachment gets a new one with a new composition.
+ * State that must survive belongs in fields of the subclass.
  */
 @SuppressLint("ViewConstructor")
 abstract class OverlayComposeHost(context: Context, private val fillsParent: Boolean) :
-    FrameLayout(context), LifecycleOwner, SavedStateRegistryOwner {
+    FrameLayout(context) {
 
-    private val registry = LifecycleRegistry(this)
-    private val savedState = SavedStateRegistryController.create(this)
-    private val composeView = ComposeView(context)
-
-    override val lifecycle: Lifecycle get() = registry
-    override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
-
-    init {
-        savedState.performRestore(null)
-        setViewTreeLifecycleOwner(this)
-        setViewTreeSavedStateRegistryOwner(this)
-    }
+    private var owner: Owner? = null
 
     @Composable
     protected abstract fun Content()
@@ -48,24 +39,45 @@ abstract class OverlayComposeHost(context: Context, private val fillsParent: Boo
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        registry.currentState = Lifecycle.State.RESUMED
-        if (composeView.parent == null) {
+        val newOwner = Owner().also { owner = it }
+        val composeView = ComposeView(context).apply {
+            setViewTreeLifecycleOwner(newOwner)
+            setViewTreeSavedStateRegistryOwner(newOwner)
             // By default Compose looks for a lifecycle on the root of the window, which is a plain
             // view here. Giving it a recomposer directly avoids that lookup.
-            composeView.setParentCompositionContext(
-                createLifecycleAwareWindowRecomposer(lifecycle = lifecycle)
+            setParentCompositionContext(
+                createLifecycleAwareWindowRecomposer(lifecycle = newOwner.lifecycle)
             )
-            composeView.setContent {
+            setContent {
                 val appearance by AppearanceStore.get(context).appearance.collectAsStateWithLifecycle()
-                PrivacyScreenTheme(appearance) { Content() }
+                PrivacyScreenTheme(appearance) { this@OverlayComposeHost.Content() }
             }
-            val size = if (fillsParent) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
-            addView(composeView, LayoutParams(size, size))
         }
+        val size = if (fillsParent) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
+        addView(composeView, LayoutParams(size, size))
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        registry.currentState = Lifecycle.State.DESTROYED
+        owner?.destroy()
+        owner = null
+        removeAllViews()
+    }
+
+    private class Owner : SavedStateRegistryOwner {
+        private val registry = LifecycleRegistry(this)
+        private val savedState = SavedStateRegistryController.create(this)
+
+        override val lifecycle: Lifecycle get() = registry
+        override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+
+        init {
+            savedState.performRestore(null)
+            registry.currentState = Lifecycle.State.RESUMED
+        }
+
+        fun destroy() {
+            registry.currentState = Lifecycle.State.DESTROYED
+        }
     }
 }

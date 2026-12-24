@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The PIN pad (and the no-security unlock dialog) shown inside the overlay window, without
- * launching an activity. This class checks the PIN; [UnlockPanel] draws it.
+ * The PIN pad shown inside the overlay window, without launching an activity. This class checks the
+ * PIN; [UnlockPanel] draws it.
  */
 @SuppressLint("ViewConstructor")
 class OverlayPinPadView(
@@ -28,7 +28,6 @@ class OverlayPinPadView(
     private val scope: CoroutineScope,
     private val storedPinHash: String,
     private val hasBiometricOption: Boolean,
-    private val isEmergencyNoSecurityMode: Boolean,
     private val onUnlocked: () -> Unit,
     private val onRequestBiometric: () -> Unit,
     private val onDismiss: () -> Unit
@@ -52,15 +51,13 @@ class OverlayPinPadView(
             message = message,
             checking = checking,
             unlocked = unlocked,
-            showKeypad = !isEmergencyNoSecurityMode,
-            showBiometric = hasBiometricOption && !isEmergencyNoSecurityMode,
+            showBiometric = hasBiometricOption,
             onDigit = ::addDigit,
             onBackspace = {
                 entered = entered.dropLast(1)
                 message = PROMPT
             },
             onSubmit = ::submit,
-            onUnlockWithoutPin = ::finishUnlocked,
             onBiometric = onRequestBiometric,
             onDismiss = onDismiss
         )

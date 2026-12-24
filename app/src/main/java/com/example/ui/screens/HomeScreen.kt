@@ -104,7 +104,7 @@ fun HomeScreen(
     uiState: PrivacyUiState,
     onActivateShield: () -> Unit,
     onUnlockShield: () -> Unit,
-    onEnableLockService: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onRequestAddQuickTile: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
@@ -129,7 +129,7 @@ fun HomeScreen(
             onAction = {
                 when {
                     uiState.runtime.isLocked -> onUnlockShield()
-                    !caps.isLockServiceEnabled -> onEnableLockService()
+                    !caps.isLockServiceEnabled -> onOpenAccessibilitySettings()
                     !canUnlock -> onOpenSecuritySettings()
                     else -> onActivateShield()
                 }
@@ -147,7 +147,7 @@ fun HomeScreen(
             SetupSection(
                 serviceEnabled = caps.isLockServiceEnabled,
                 canUnlock = canUnlock,
-                onEnableLockService = onEnableLockService,
+                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                 onOpenAppInfo = onOpenAppInfo,
                 onOpenSecuritySettings = onOpenSecuritySettings
             )
@@ -303,7 +303,7 @@ private enum class HeroText(val title: String, val body: String) {
 private fun SetupSection(
     serviceEnabled: Boolean,
     canUnlock: Boolean,
-    onEnableLockService: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenSecuritySettings: () -> Unit
 ) {
@@ -323,7 +323,7 @@ private fun SetupSection(
                     "بدون آن نوار بالای صفحه باز می‌شود.",
                 done = serviceEnabled,
                 index = 0,
-                onClick = onEnableLockService,
+                onClick = onOpenAccessibilitySettings,
                 tag = "setup_lock_service"
             ) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -264,7 +264,7 @@ private fun PrivacyScreenApp(
                             uiState = uiState,
                             onActivateShield = viewModel::activateShield,
                             onUnlockShield = viewModel::requestUnlock,
-                            onEnableLockService = openAccessibilitySettings,
+                            onOpenAccessibilitySettings = openAccessibilitySettings,
                             onOpenAppInfo = openAppInfo,
                             onRequestAddQuickTile = requestAddQuickTile,
                             onOpenSecuritySettings = openSecuritySettings,
@@ -302,7 +302,7 @@ private fun PrivacyScreenApp(
                             onToggleStealthIndicator = viewModel::setStealthIndicator,
                             onSaveCustomPin = viewModel::saveCustomPin,
                             onClearCustomPin = viewModel::clearCustomPin,
-                            onOpenLockServiceSettings = openAccessibilitySettings,
+                            onOpenAccessibilitySettings = openAccessibilitySettings,
                             onOpenSecuritySettings = openSecuritySettings,
                             contentPadding = innerPadding
                         )

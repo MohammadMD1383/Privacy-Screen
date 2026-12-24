@@ -2,6 +2,7 @@ package com.example.ui.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -52,18 +53,18 @@ class LockHudView(
 ) : OverlayComposeHost(context, fillsParent = false) {
 
     private var flashes by mutableIntStateOf(0)
-    private var unlocked by mutableStateOf(false)
 
     /** Call when a touch was blocked. */
     fun flash() {
         flashes++
     }
 
-    /** Opens the padlock, then calls [onEnd], which should remove the overlay. */
-    fun playUnlocked(onEnd: () -> Unit) {
-        unlocked = true
-        postDelayed(onEnd, UNLOCK_ANIMATION_MS)
-    }
+    /**
+     * Compose reports a touch as handled whenever it lands on a surface. Only the beacon may do
+     * that, or a double tap or hold that starts on the sign would never reach the shield.
+     */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        trigger == UnlockTrigger.FLOATING_BEACON && super.dispatchTouchEvent(event)
 
     @Composable
     override fun Content() {
@@ -71,13 +72,8 @@ class LockHudView(
             trigger = trigger,
             stealth = stealth,
             flashes = flashes,
-            unlocked = unlocked,
             onBeaconTap = onBeaconTap
         )
-    }
-
-    private companion object {
-        const val UNLOCK_ANIMATION_MS = 420L
     }
 }
 
@@ -88,7 +84,6 @@ internal fun LockHud(
     trigger: UnlockTrigger,
     stealth: Boolean,
     flashes: Int,
-    unlocked: Boolean,
     onBeaconTap: () -> Unit
 ) {
     val motion = MaterialTheme.motionScheme
@@ -113,7 +108,7 @@ internal fun LockHud(
         hinting = false
     }
 
-    val open = hinting || unlocked
+    val open = hinting
     val restingAlpha = when {
         trigger == UnlockTrigger.FLOATING_BEACON -> if (stealth) 0.45f else 0.9f
         stealth -> 0f
@@ -150,9 +145,9 @@ internal fun LockHud(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(6.dp)) {
             LockEmblem(
-                locked = !unlocked,
-                containerColor = if (unlocked) colors.inversePrimary else colors.tertiary,
-                contentColor = if (unlocked) colors.inverseSurface else colors.onTertiary,
+                locked = true,
+                containerColor = colors.tertiary,
+                contentColor = colors.onTertiary,
                 modifier = Modifier.size(52.dp)
             )
             AnimatedVisibility(
@@ -161,14 +156,10 @@ internal fun LockHud(
                 exit = shrinkHorizontally(motion.fastSpatialSpec()) + fadeOut()
             ) {
                 Text(
-                    text = if (unlocked) {
-                        "باز شد"
-                    } else {
-                        when (trigger) {
-                            UnlockTrigger.DOUBLE_TAP -> "برای باز کردن، دو ضربه بزنید"
-                            UnlockTrigger.LONG_PRESS -> "برای باز کردن، انگشت را نگه دارید"
-                            UnlockTrigger.FLOATING_BEACON -> "برای باز کردن، همین‌جا بزنید"
-                        }
+                    text = when (trigger) {
+                        UnlockTrigger.DOUBLE_TAP -> "برای باز کردن، دو ضربه بزنید"
+                        UnlockTrigger.LONG_PRESS -> "برای باز کردن، انگشت را نگه دارید"
+                        UnlockTrigger.FLOATING_BEACON -> "برای باز کردن، همین‌جا بزنید"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,

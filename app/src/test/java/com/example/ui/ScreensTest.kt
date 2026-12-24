@@ -32,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = [24, 30, 36], qualifiers = "w412dp-h915dp-xhdpi")
 class ScreensTest {
 
     @get:Rule
@@ -48,7 +48,7 @@ class ScreensTest {
             uiState = state,
             onActivateShield = { events += "lock" },
             onUnlockShield = { events += "unlock" },
-            onEnableLockService = { events += "service" },
+            onOpenAccessibilitySettings = { events += "service" },
             onOpenAppInfo = { events += "app_info" },
             onRequestAddQuickTile = { events += "tile" },
             onOpenSecuritySettings = { events += "security" },
@@ -68,7 +68,7 @@ class ScreensTest {
                 uiState = PrivacyUiState(capabilities = caps),
                 onActivateShield = { events += "lock" },
                 onUnlockShield = {},
-                onEnableLockService = { events += "service" },
+                onOpenAccessibilitySettings = { events += "service" },
                 onOpenAppInfo = {},
                 onRequestAddQuickTile = {},
                 onOpenSecuritySettings = { events += "security" },
@@ -93,6 +93,7 @@ class ScreensTest {
     }
 
     @Test
+    @Config(sdk = [33, 36]) // Restricted settings arrived in Android 13.
     fun `restricted settings help opens app info`() {
         showHome(PrivacyUiState())
         rule.onNodeWithTag("setup_app_info").performScrollTo().performClick()
@@ -148,7 +149,7 @@ class ScreensTest {
                 onToggleStealthIndicator = {},
                 onSaveCustomPin = { pin = it },
                 onClearCustomPin = {},
-                onOpenLockServiceSettings = {},
+                onOpenAccessibilitySettings = {},
                 onOpenSecuritySettings = {},
                 contentPadding = PaddingValues()
             )

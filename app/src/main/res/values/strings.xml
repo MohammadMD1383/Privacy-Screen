@@ -9,18 +9,13 @@
     <string name="nav_blur_zones">محو کردن</string>
     <string name="nav_settings">تنظیمات</string>
 
-    <!-- Notifications -->
-    <string name="notif_channel_name">وضعیت قفل Privacy Screen</string>
-    <string name="notif_channel_desc">اعلان دائمی هنگام فعال بودن سپر شفاف و بیدار نگه داشتن صفحه</string>
-    <string name="notif_title_locked">Privacy Screen فعال است</string>
-    <string name="notif_body_unlimited">صفحه روشن و قفل لمس نامحدود فعال است • برای بازگشایی لمس کنید</string>
-    <string name="notif_body_timed">صفحه روشن و قفل لمس فعال است (%1$s باقی‌مانده)</string>
+    <!-- Accessibility service -->
+    <string name="lock_service_summary">قفل کامل لمس، کلیدها و کنترل سنتر با صفحه روشن</string>
+    <string name="lock_service_description">Privacy Screen با این سرویس صفحه را روشن و قابل دیدن نگه می‌دارد و تا بازگشایی با بیومتریک یا رمز، لمس، کلیدها، نوار بالا، کنترل سنتر و ژست‌های سیستم را مسدود می‌کند. سرویس فقط نام برنامه باز را می‌بیند تا بتواند شما را به آن برگرداند؛ محتوای صفحه را نمی‌خواند و چیزی ارسال نمی‌کند.</string>
 
     <!-- Biometric Prompt -->
     <string name="bio_title">بازگشایی Privacy Screen</string>
-    <string name="bio_subtitle">اثر انگشت، چهره یا رمز گوشی را تأیید کنید</string>
     <string name="bio_negative_pin">ورود با رمز برنامه</string>
-    <string name="bio_negative_cancel">انصراف</string>
 
     <!-- Content descriptions -->
     <string name="cd_delete_zone">حذف بخش محو</string>
