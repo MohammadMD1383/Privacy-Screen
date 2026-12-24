@@ -1,156 +1,132 @@
 package com.example.service
 
-import android.app.KeyguardManager
-import android.content.Context
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import androidx.biometric.BiometricManager
+import android.view.WindowManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.R
+import com.example.data.BlurMode
 import com.example.data.PrivacyPreferencesRepository
 import com.example.data.PrivacySettings
 import kotlinx.coroutines.launch
 
 /**
- * Transparent, dim-free, zero-animation FragmentActivity that invokes Android's hardware
- * BiometricPrompt seamlessly (with setConfirmationRequired(false) for instant unlock)
- * and falls back gracefully to Device Credential or the in-overlay frosted PIN pad.
+ * An invisible host for Android's biometric prompt, which only an activity can show.
+ *
+ * The shield steps aside while the prompt is up. If the content was blurred, this activity keeps
+ * the whole screen covered in the meantime.
  */
 class BiometricUnlockActivity : FragmentActivity() {
 
-    companion object {
-        const val EXTRA_COLLAPSE_ONLY = "extra_collapse_only"
-    }
-
-    private var promptLaunched = false
+    private var promptStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Never restore the prompt's fragments. A recreated activity starts over.
+        super.onCreate(null)
         disableTransitions()
 
-        if (intent.getBooleanExtra(EXTRA_COLLAPSE_ONLY, false)) {
-            finishSilently()
-            return
-        }
-
         if (!OverlayRuntimeState.state.value.isLocked) {
-            finishSilently()
+            finish()
             return
         }
-
-        if (!promptLaunched) {
-            promptLaunched = true
-            lifecycleScope.launch {
-                val repo = PrivacyPreferencesRepository(applicationContext)
-                val settings = repo.getCurrentSettings()
-                startAuthenticationFlow(settings)
+        lifecycleScope.launch {
+            val settings = PrivacyPreferencesRepository(applicationContext).getCurrentSettings()
+            coverContent(settings)
+            window.decorView.doOnPreDraw { view ->
+                // Leaves time for this window to reach the screen before the shield clears.
+                view.postDelayed({ showPrompt(settings) }, COVER_DELAY_MS)
             }
+            window.decorView.invalidate()
         }
     }
 
-    private fun startAuthenticationFlow(settings: PrivacySettings) {
-        val biometricManager = BiometricManager.from(this)
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-
-        val canUseStrongOrWeakBio = biometricManager.canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                BiometricManager.Authenticators.BIOMETRIC_WEAK
-        ) == BiometricManager.BIOMETRIC_SUCCESS
-
-        val isDeviceSecure = keyguardManager.isDeviceSecure
-
-        // Case 1: Neither biometrics nor device lock is enrolled -> use App PIN or safe unlock fallback
-        if (!canUseStrongOrWeakBio && !isDeviceSecure) {
-            if (settings.hasCustomPin) {
-                PrivacyOverlayService.requestInOverlayPinPad(
-                    context = this,
-                    hasBiometric = false,
-                    emergencyNoSecurity = false
-                )
-            } else {
-                PrivacyOverlayService.requestInOverlayPinPad(
-                    context = this,
-                    hasBiometric = false,
-                    emergencyNoSecurity = true
-                )
-            }
-            finishSilently()
+    private fun coverContent(settings: PrivacySettings) {
+        if (settings.blurMode == BlurMode.TRANSPARENT) {
+            window.decorView.setBackgroundColor(Color.TRANSPARENT)
             return
         }
+        val blur = ShieldWindows.isBlurAvailable(windowManager)
+        if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = settings.blurIntensityPx }
+        }
+        window.decorView.setBackgroundColor(ShieldWindows.frostColor(settings, blur))
+    }
 
-        val executor = ContextCompat.getMainExecutor(this)
+    private fun showPrompt(settings: PrivacySettings) {
+        if (isFinishing || promptStarted) return
+        if (!PrivacyLockService.beginPrompt(this)) {
+            finish()
+            return
+        }
+        promptStarted = true
+
         val prompt = BiometricPrompt(
             this,
-            executor,
+            ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    val token = OverlayRuntimeState.getCurrentToken()
-                    if (token != null) {
-                        PrivacyOverlayService.sendVerifiedUnlock(applicationContext, token)
-                    }
-                    finishSilently()
+                    PrivacyLockService.onOwnerVerified(this@BiometricUnlockActivity)
+                    finish()
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON && settings.hasCustomPin) {
-                        PrivacyOverlayService.requestInOverlayPinPad(
-                            context = applicationContext,
-                            hasBiometric = canUseStrongOrWeakBio || isDeviceSecure,
-                            emergencyNoSecurity = false
-                        )
+                    val wantsPin = errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode == BiometricPrompt.ERROR_LOCKOUT ||
+                        errorCode == BiometricPrompt.ERROR_LOCKOUT_PERMANENT
+                    if (wantsPin && settings.hasCustomPin) {
+                        PrivacyLockService.switchToAppPin(this@BiometricUnlockActivity)
+                    } else {
+                        PrivacyLockService.endPrompt(this@BiometricUnlockActivity)
                     }
-                    finishSilently()
-                }
-
-                override fun onAuthenticationFailed() {
-                    // Keep prompt open for retry
+                    finish()
                 }
             }
         )
 
-        val promptInfoBuilder = BiometricPrompt.PromptInfo.Builder()
+        val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.bio_title))
-            .setSubtitle(getString(R.string.bio_subtitle))
             .setConfirmationRequired(!settings.seamlessBiometric)
+            .apply {
+                if (settings.hasCustomPin) {
+                    setAllowedAuthenticators(BIOMETRIC_WEAK)
+                    setNegativeButtonText(getString(R.string.bio_negative_pin))
+                } else {
+                    setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+                }
+            }
+            .build()
 
-        if (canUseStrongOrWeakBio && settings.hasCustomPin) {
-            // Biometric first, with one-tap switch to the sleek in-overlay App PIN pad
-            promptInfoBuilder
-                .setAllowedAuthenticators(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                        BiometricManager.Authenticators.BIOMETRIC_WEAK
-                )
-                .setNegativeButtonText(getString(R.string.bio_negative_pin))
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // API 30+: Biometric (fingerprint/face) + OS Device Credential (PIN/Pattern/Password)
-            promptInfoBuilder.setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            )
-        } else {
-            // API 24-29: Biometric + legacy device credential flag
-            @Suppress("DEPRECATION")
-            promptInfoBuilder.setDeviceCredentialAllowed(true)
-        }
-
-        runCatching {
-            prompt.authenticate(promptInfoBuilder.build())
-        }.onFailure {
-            PrivacyOverlayService.requestInOverlayPinPad(
-                context = applicationContext,
-                hasBiometric = false,
-                emergencyNoSecurity = !settings.hasCustomPin
-            )
-            finishSilently()
+        runCatching { prompt.authenticate(info) }.onFailure {
+            PrivacyLockService.fallBackFromPrompt(this)
+            finish()
         }
     }
 
-    private fun finishSilently() {
-        finish()
+    override fun onStop() {
+        super.onStop()
+        // Something else came to the front, so the shield must return at once. Before Android 11
+        // the phone's PIN screen is an activity of its own, and stopping is part of the flow.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !isChangingConfigurations) {
+            finish()
+            PrivacyLockService.endPrompt(this)
+        }
+    }
+
+    override fun onDestroy() {
+        PrivacyLockService.endPrompt(this)
+        super.onDestroy()
+    }
+
+    override fun finish() {
+        super.finish()
         disableTransitions()
     }
 
@@ -162,5 +138,9 @@ class BiometricUnlockActivity : FragmentActivity() {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
         }
+    }
+
+    private companion object {
+        const val COVER_DELAY_MS = 60L
     }
 }

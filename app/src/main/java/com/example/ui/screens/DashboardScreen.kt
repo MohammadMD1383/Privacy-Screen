@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -34,7 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
@@ -88,8 +89,8 @@ fun DashboardScreen(
     uiState: PrivacyUiState,
     onActivateShield: () -> Unit,
     onUnlockShield: () -> Unit,
-    onRequestOverlayPermission: () -> Unit,
-    onRequestNotificationPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onRequestAddQuickTile: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     onSelectTimeout: (ScreenTimeoutOption) -> Unit,
@@ -99,7 +100,7 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val isLocked = uiState.runtime.isLocked
-    val canOverlay = uiState.capabilities.canDrawOverlays
+    val lockServiceEnabled = uiState.capabilities.isLockServiceEnabled
     val colorScheme = MaterialTheme.colorScheme
 
     LazyColumn(
@@ -113,7 +114,7 @@ fun DashboardScreen(
                 uiState = uiState,
                 onPrimaryAction = {
                     when {
-                        !canOverlay -> onRequestOverlayPermission()
+                        !lockServiceEnabled -> onOpenAccessibilitySettings()
                         isLocked -> onUnlockShield()
                         else -> onActivateShield()
                     }
@@ -139,8 +140,8 @@ fun DashboardScreen(
         item {
             ReadinessSectionCard(
                 uiState = uiState,
-                onRequestOverlayPermission = onRequestOverlayPermission,
-                onRequestNotificationPermission = onRequestNotificationPermission,
+                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                onOpenAppInfo = onOpenAppInfo,
                 onOpenSecuritySettings = onOpenSecuritySettings,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -459,7 +460,7 @@ private fun HeroShieldCard(
     modifier: Modifier = Modifier
 ) {
     val isLocked = uiState.runtime.isLocked
-    val canOverlay = uiState.capabilities.canDrawOverlays
+    val lockServiceEnabled = uiState.capabilities.isLockServiceEnabled
     val colorScheme = MaterialTheme.colorScheme
 
     val pulseTransition = rememberInfiniteTransition(label = "shield_pulse")
@@ -570,7 +571,7 @@ private fun HeroShieldCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val statusText = when {
-                        !canOverlay -> stringResource(id = R.string.status_needs_permission)
+                        !lockServiceEnabled -> stringResource(id = R.string.status_needs_permission)
                         isLocked -> stringResource(id = R.string.status_locked)
                         else -> stringResource(id = R.string.status_ready)
                     }
@@ -578,7 +579,7 @@ private fun HeroShieldCard(
                         shape = RoundedCornerShape(10.dp),
                         color = if (isLocked) {
                             colorScheme.secondaryContainer
-                        } else if (!canOverlay) {
+                        } else if (!lockServiceEnabled) {
                             colorScheme.errorContainer
                         } else {
                             colorScheme.primaryContainer
@@ -589,7 +590,7 @@ private fun HeroShieldCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isLocked) {
                                 colorScheme.onSecondaryContainer
-                            } else if (!canOverlay) {
+                            } else if (!lockServiceEnabled) {
                                 colorScheme.onErrorContainer
                             } else {
                                 colorScheme.onPrimaryContainer
@@ -632,7 +633,7 @@ private fun HeroShieldCard(
                 ) {
                     Icon(
                         imageVector = when {
-                            !canOverlay -> Icons.Rounded.Layers
+                            !lockServiceEnabled -> Icons.Rounded.Layers
                             isLocked -> Icons.Rounded.LockOpen
                             else -> Icons.Rounded.Lock
                         },
@@ -642,7 +643,7 @@ private fun HeroShieldCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = when {
-                            !canOverlay -> stringResource(id = R.string.action_grant_overlay)
+                            !lockServiceEnabled -> stringResource(id = R.string.action_grant_overlay)
                             isLocked -> stringResource(id = R.string.action_unlock_shield)
                             else -> stringResource(id = R.string.action_activate_shield)
                         },
@@ -726,8 +727,8 @@ private fun QuickSettingsTileCard(
 @Composable
 private fun ReadinessSectionCard(
     uiState: PrivacyUiState,
-    onRequestOverlayPermission: () -> Unit,
-    onRequestNotificationPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -752,23 +753,25 @@ private fun ReadinessSectionCard(
 
             ReadinessRow(
                 icon = Icons.Rounded.Layers,
-                title = "نمایش روی سایر برنامه‌ها (Overlay)",
-                subtitle = if (caps.canDrawOverlays) "مجوز فعال است" else "برای قفل لمس روی یوتیوب و اپ‌ها الزامی است",
-                isReady = caps.canDrawOverlays,
+                title = "سرویس دسترس‌پذیری (قفل کامل)",
+                subtitle = if (caps.isLockServiceEnabled) "فعال است" else "برای مسدود کردن لمس، نوار بالا و کنترل سنتر الزامی است",
+                isReady = caps.isLockServiceEnabled,
                 actionLabel = "فعال‌سازی",
-                onClick = onRequestOverlayPermission,
+                onClick = onOpenAccessibilitySettings,
                 tag = "readiness_overlay_row"
             )
 
-            ReadinessRow(
-                icon = Icons.Outlined.NotificationsActive,
-                title = "اعلان وضعیت سپر فعال",
-                subtitle = if (caps.hasNotificationPermission) "فعال است" else "برای پایداری سرویس پس‌زمینه پیشنهاد می‌شود",
-                isReady = caps.hasNotificationPermission,
-                actionLabel = "مجوز",
-                onClick = onRequestNotificationPermission,
-                tag = "readiness_notification_row"
-            )
+            if (!caps.isLockServiceEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ReadinessRow(
+                    icon = Icons.Outlined.Info,
+                    title = "گزینه سرویس خاکستری است؟",
+                    subtitle = "در صفحه اطلاعات برنامه، منوی سه‌نقطه و سپس «Allow restricted settings» را بزنید.",
+                    isReady = false,
+                    actionLabel = "باز کردن",
+                    onClick = onOpenAppInfo,
+                    tag = "readiness_restricted_settings_row"
+                )
+            }
 
             val authReady = caps.hasBiometricEnrolled || caps.isDeviceSecure || uiState.settings.hasCustomPin
             ReadinessRow(
@@ -778,7 +781,7 @@ private fun ReadinessSectionCard(
                     caps.hasBiometricEnrolled -> "اثر انگشت / چهره آماده است"
                     caps.isDeviceSecure -> "قفل گوشی فعال است (بدون بیومتریک)"
                     uiState.settings.hasCustomPin -> "رمز داخلی برنامه فعال است"
-                    else -> "توصیه می‌شود اثر انگشت یا رمز برنامه تنظیم کنید"
+                    else -> "برای قفل کردن، اثر انگشت، قفل گوشی یا رمز برنامه لازم است"
                 },
                 isReady = authReady,
                 actionLabel = "تنظیمات",

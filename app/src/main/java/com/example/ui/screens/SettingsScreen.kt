@@ -66,7 +66,7 @@ fun SettingsScreen(
     onToggleStealthIndicator: (Boolean) -> Unit,
     onSaveCustomPin: (String) -> Unit,
     onClearCustomPin: () -> Unit,
-    onOpenOverlaySettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -365,9 +365,9 @@ fun SettingsScreen(
 
                     SystemShortcutRow(
                         icon = Icons.Rounded.Layers,
-                        title = "مجوز نمایش روی سایر برنامه‌ها",
-                        subtitle = "Display over other apps",
-                        onClick = onOpenOverlaySettings,
+                        title = "سرویس دسترس‌پذیری (قفل کامل)",
+                        subtitle = "Accessibility service",
+                        onClick = onOpenAccessibilitySettings,
                         tag = "shortcut_overlay_settings"
                     )
 
