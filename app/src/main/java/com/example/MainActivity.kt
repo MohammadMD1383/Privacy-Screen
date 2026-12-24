@@ -164,13 +164,14 @@ private fun PrivacyScreenApp(
             .onFailure { viewModel.postMessage("صفحه‌ی اطلاعات برنامه باز نشد.") }
     }
 
+    val tileLabel = stringResource(R.string.qs_tile_label)
     val requestAddQuickTile: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val statusBarManager = context.getSystemService(StatusBarManager::class.java)
             if (statusBarManager != null) {
                 statusBarManager.requestAddTileService(
                     ComponentName(context, PrivacyTileService::class.java),
-                    context.getString(R.string.qs_tile_label),
+                    tileLabel,
                     Icon.createWithResource(context, R.drawable.ic_qs_privacy_lock),
                     ContextCompat.getMainExecutor(context)
                 ) { resultCode ->
