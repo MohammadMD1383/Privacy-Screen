@@ -1,48 +1,87 @@
 package com.example.ui.theme
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Obsidian Glass Shield palette — Dark-first luxury security aesthetic
-val ObsidianCanvas = Color(0xFF080D12)
-val ObsidianSurface = Color(0xFF0F1720)
-val ObsidianSurfaceElevated = Color(0xFF16222F)
-val ObsidianSurfaceHighest = Color(0xFF1E2D3D)
-val ObsidianOutline = Color(0xFF283A4D)
-val ObsidianOutlineSubtle = Color(0xFF1B2938)
+// Generated with Material Color Utilities (HCT) from two seeds:
+// pistachio #6E9B2F for primary, secondary and neutrals, saffron #F2A93B for tertiary.
+// Saffron marks the "locked" state everywhere in the app.
 
-// Biometric Cyan-Teal primary accent
-val BiometricCyan = Color(0xFF2CE5C6)
-val BiometricCyanDeep = Color(0xFF005144)
-val BiometricCyanContainer = Color(0xFF0C3530)
-val OnBiometricCyanContainer = Color(0xFF9DF7E6)
+internal val LightPistachioScheme = lightColorScheme(
+    primary = Color(0xFF426900),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFBFF27A),
+    onPrimaryContainer = Color(0xFF314F00),
+    inversePrimary = Color(0xFFA4D661),
+    secondary = Color(0xFF556340),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD8E9BC),
+    onSecondaryContainer = Color(0xFF3E4B2B),
+    tertiary = Color(0xFF835400),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFDDB5),
+    onTertiaryContainer = Color(0xFF633F00),
+    background = Color(0xFFF9FBED),
+    onBackground = Color(0xFF1A1D15),
+    surface = Color(0xFFF9FBED),
+    onSurface = Color(0xFF1A1D15),
+    surfaceVariant = Color(0xFFDFE5D0),
+    onSurfaceVariant = Color(0xFF434939),
+    surfaceTint = Color(0xFF426900),
+    inverseSurface = Color(0xFF2E3229),
+    inverseOnSurface = Color(0xFFF0F2E4),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF93000A),
+    outline = Color(0xFF737968),
+    outlineVariant = Color(0xFFC3C9B5),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFF9FBED),
+    surfaceDim = Color(0xFFD9DBCE),
+    surfaceContainer = Color(0xFFEDEFE2),
+    surfaceContainerHigh = Color(0xFFE7E9DC),
+    surfaceContainerHighest = Color(0xFFE2E4D6),
+    surfaceContainerLow = Color(0xFFF3F5E7),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+)
 
-// Vault Amber secondary accent (warning / armed / timer)
-val VaultAmber = Color(0xFFF5A623)
-val VaultAmberDeep = Color(0xFF472A00)
-val VaultAmberContainer = Color(0xFF3A2506)
-val OnVaultAmberContainer = Color(0xFFFFDDA8)
-
-// Indigo Frost tertiary accent (blur zones)
-val FrostIndigo = Color(0xFF7CA7FF)
-val FrostIndigoContainer = Color(0xFF172747)
-val OnFrostIndigoContainer = Color(0xFFD5E3FF)
-
-// Semantic status tokens
-val ShieldSuccess = Color(0xFF34D399)
-val ShieldError = Color(0xFFFF6B7A)
-val ShieldErrorContainer = Color(0xFF4A151E)
-val OnShieldErrorContainer = Color(0xFFFFD9DC)
-
-val TextPrimaryDark = Color(0xFFF1F5F9)
-val TextSecondaryDark = Color(0xFF94A8BD)
-
-// Refined light mode tokens (for accessibility/system light override if enabled)
-val LightCanvas = Color(0xFFF4F7FA)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceElevated = Color(0xFFEAF0F6)
-val LightPrimary = Color(0xFF006B5A)
-val LightPrimaryContainer = Color(0xFFA7F3E3)
-val LightOnPrimaryContainer = Color(0xFF00201A)
-val LightOutline = Color(0xFFC7D3E0)
-val TextPrimaryLight = Color(0xFF0F1720)
-val TextSecondaryLight = Color(0xFF4A5D70)
+internal val DarkPistachioScheme = darkColorScheme(
+    primary = Color(0xFFA4D661),
+    onPrimary = Color(0xFF203600),
+    primaryContainer = Color(0xFF314F00),
+    onPrimaryContainer = Color(0xFFBFF27A),
+    inversePrimary = Color(0xFF426900),
+    secondary = Color(0xFFBCCCA2),
+    onSecondary = Color(0xFF283416),
+    secondaryContainer = Color(0xFF3E4B2B),
+    onSecondaryContainer = Color(0xFFD8E9BC),
+    tertiary = Color(0xFFFFB956),
+    onTertiary = Color(0xFF452B00),
+    tertiaryContainer = Color(0xFF633F00),
+    onTertiaryContainer = Color(0xFFFFDDB5),
+    background = Color(0xFF11140D),
+    onBackground = Color(0xFFE2E4D6),
+    surface = Color(0xFF11140D),
+    onSurface = Color(0xFFE2E4D6),
+    surfaceVariant = Color(0xFF434939),
+    onSurfaceVariant = Color(0xFFC3C9B5),
+    surfaceTint = Color(0xFFA4D661),
+    inverseSurface = Color(0xFFE2E4D6),
+    inverseOnSurface = Color(0xFF2E3229),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF8D9380),
+    outlineVariant = Color(0xFF434939),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF373A31),
+    surfaceDim = Color(0xFF11140D),
+    surfaceContainer = Color(0xFF1E2118),
+    surfaceContainerHigh = Color(0xFF282B22),
+    surfaceContainerHighest = Color(0xFF33362D),
+    surfaceContainerLow = Color(0xFF1A1D15),
+    surfaceContainerLowest = Color(0xFF0C0F08),
+)

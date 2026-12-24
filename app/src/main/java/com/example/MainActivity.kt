@@ -7,42 +7,41 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Color as AndroidColor
+import androidx.activity.SystemBarStyle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -61,8 +60,11 @@ import androidx.navigation.compose.rememberNavController
 import com.example.service.PrivacyTileService
 import com.example.ui.MainViewModel
 import com.example.ui.screens.BlurZonesScreen
-import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.Appearance
+import com.example.ui.theme.AppearanceStore
+import com.example.ui.theme.isDark
 import com.example.ui.theme.PrivacyScreenTheme
 
 private const val ROUTE_DASHBOARD = "dashboard"
@@ -81,8 +83,8 @@ private val AppDestinations = listOf(
     NavDestination(
         route = ROUTE_DASHBOARD,
         labelRes = R.string.nav_dashboard,
-        selectedIcon = Icons.Rounded.Shield,
-        unselectedIcon = Icons.Outlined.Shield,
+        selectedIcon = Icons.Rounded.Lock,
+        unselectedIcon = Icons.Outlined.Lock,
         testTag = "nav_dashboard"
     ),
     NavDestination(
@@ -104,13 +106,18 @@ private val AppDestinations = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb())
-        )
+        enableEdgeToEdge()
+        val appearanceStore = AppearanceStore.get(this)
         setContent {
-            PrivacyScreenTheme(darkTheme = true) {
-                PrivacyScreenApp()
+            val appearance by appearanceStore.appearance.collectAsStateWithLifecycle()
+            val dark = appearance.isDark()
+            // The bars follow the theme picked in the app, which can differ from the system's.
+            LaunchedEffect(dark) {
+                val bars = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            PrivacyScreenTheme(appearance) {
+                PrivacyScreenApp(appearance, appearanceStore)
             }
         }
     }
@@ -118,6 +125,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PrivacyScreenApp(
+    appearance: Appearance,
+    appearanceStore: AppearanceStore,
     viewModel: MainViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -143,27 +152,26 @@ private fun PrivacyScreenApp(
 
     val openAccessibilitySettings: () -> Unit = {
         runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            .onFailure {
-                viewModel.postMessage("تنظیمات دسترس‌پذیری در این دستگاه باز نشد.")
-            }
+            .onFailure { viewModel.postMessage("تنظیمات دسترس‌پذیری در این گوشی باز نشد.") }
     }
 
-    // Where Android 13+ hides "Allow restricted settings" for apps installed from an APK.
     val openAppInfo: () -> Unit = {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts("package", context.packageName, null)
         )
         runCatching { context.startActivity(intent) }
+            .onFailure { viewModel.postMessage("صفحه‌ی اطلاعات برنامه باز نشد.") }
     }
 
+    val tileLabel = stringResource(R.string.qs_tile_label)
     val requestAddQuickTile: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val statusBarManager = context.getSystemService(StatusBarManager::class.java)
             if (statusBarManager != null) {
                 statusBarManager.requestAddTileService(
                     ComponentName(context, PrivacyTileService::class.java),
-                    context.getString(R.string.qs_tile_label),
+                    tileLabel,
                     Icon.createWithResource(context, R.drawable.ic_qs_privacy_lock),
                     ContextCompat.getMainExecutor(context)
                 ) { resultCode ->
@@ -203,71 +211,56 @@ private fun PrivacyScreenApp(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                if (!useNavigationRail) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 4.dp
-                    ) {
-                        AppDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTo(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(id = dest.labelRes)
-                                    )
-                                },
-                                label = { Text(stringResource(id = dest.labelRes)) },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
-                        }
+        Row {
+            if (useNavigationRail) {
+                WideNavigationRail {
+                    AppDestinations.forEach { dest ->
+                        val selected = currentRoute == dest.route
+                        WideNavigationRailItem(
+                            selected = selected,
+                            onClick = { navigateTo(dest.route) },
+                            icon = { NavIcon(dest, selected) },
+                            label = { Text(stringResource(dest.labelRes)) },
+                            railExpanded = false,
+                            modifier = Modifier.testTag(dest.testTag)
+                        )
                     }
                 }
             }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (useNavigationRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxHeight()
-                    ) {
-                        AppDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateTo(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(id = dest.labelRes)
-                                    )
-                                },
-                                label = { Text(stringResource(id = dest.labelRes)) },
-                                modifier = Modifier.testTag(dest.testTag)
-                            )
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                // Each screen handles the top inset itself, so content can scroll under the bar.
+                contentWindowInsets = WindowInsets(0),
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                bottomBar = {
+                    if (!useNavigationRail) {
+                        ShortNavigationBar {
+                            AppDestinations.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                ShortNavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTo(dest.route) },
+                                    icon = { NavIcon(dest, selected) },
+                                    label = { Text(stringResource(dest.labelRes)) },
+                                    modifier = Modifier.testTag(dest.testTag)
+                                )
+                            }
                         }
                     }
                 }
-
+            ) { innerPadding ->
+                val motion = MaterialTheme.motionScheme
                 NavHost(
                     navController = navController,
                     startDestination = ROUTE_DASHBOARD,
-                    modifier = Modifier.weight(1f)
+                    enterTransition = {
+                        fadeIn(motion.defaultEffectsSpec()) +
+                            scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f)
+                    },
+                    exitTransition = { fadeOut(motion.fastEffectsSpec()) }
                 ) {
                     composable(ROUTE_DASHBOARD) {
-                        DashboardScreen(
+                        HomeScreen(
                             uiState = uiState,
                             onActivateShield = viewModel::activateShield,
                             onUnlockShield = viewModel::requestUnlock,
@@ -278,7 +271,8 @@ private fun PrivacyScreenApp(
                             onSelectTimeout = viewModel::setTimeoutOption,
                             onChangeCustomMinutes = viewModel::setCustomTimeoutMinutes,
                             onSelectBlurMode = viewModel::setBlurMode,
-                            onOpenBlurZonesStudio = { navigateTo(ROUTE_BLUR_ZONES) }
+                            onOpenBlurZonesStudio = { navigateTo(ROUTE_BLUR_ZONES) },
+                            contentPadding = innerPadding
                         )
                     }
 
@@ -292,24 +286,38 @@ private fun PrivacyScreenApp(
                             onUpdateRegion = viewModel::updateBlurRegion,
                             onToggleRegion = viewModel::toggleBlurRegion,
                             onDeleteRegion = viewModel::deleteBlurRegion,
-                            onApplyPreset = viewModel::applyRegionPreset
+                            onApplyPreset = viewModel::applyRegionPreset,
+                            contentPadding = innerPadding
                         )
                     }
 
                     composable(ROUTE_SETTINGS) {
                         SettingsScreen(
                             uiState = uiState,
+                            appearance = appearance,
+                            onSelectThemeMode = appearanceStore::setThemeMode,
+                            onToggleWallpaperColors = appearanceStore::setUseWallpaperColors,
                             onSelectUnlockTrigger = viewModel::setUnlockTrigger,
                             onToggleSeamlessBiometric = viewModel::setSeamlessBiometric,
                             onToggleStealthIndicator = viewModel::setStealthIndicator,
                             onSaveCustomPin = viewModel::saveCustomPin,
                             onClearCustomPin = viewModel::clearCustomPin,
                             onOpenAccessibilitySettings = openAccessibilitySettings,
-                            onOpenSecuritySettings = openSecuritySettings
+                            onOpenSecuritySettings = openSecuritySettings,
+                            contentPadding = innerPadding
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun NavIcon(destination: NavDestination, selected: Boolean) {
+    // The label next to it already names the destination.
+    Icon(
+        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+        contentDescription = null
+    )
 }

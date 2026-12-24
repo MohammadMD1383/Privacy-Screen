@@ -5,7 +5,6 @@ import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.DisplayMetrics
@@ -21,15 +20,15 @@ import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.BlurMode
 import com.example.data.BlurRegion
 import com.example.data.PrivacySettings
 import com.example.data.UnlockTrigger
+import com.example.ui.overlay.BlurZoneView
+import com.example.ui.overlay.LockHudView
 import java.util.function.Consumer
 import kotlin.math.hypot
 
@@ -48,15 +47,13 @@ class ShieldWindows(
 
     private var settings = PrivacySettings()
     private var root: ShieldRoot? = null
-    private var hud: View? = null
+    private var hud: LockHudView? = null
     private var pinPad: View? = null
     private var keepAwake = true
     private var promptMode = false
     private val zoneDialogs = mutableListOf<Dialog>()
     private val zoneViews = mutableListOf<View>()
     private var blurListener: Consumer<Boolean>? = null
-
-    private val fadeHud = Runnable { hud?.animate()?.alpha(hudRestAlpha())?.setDuration(350)?.start() }
 
     /** @throws RuntimeException when the system refuses the window. */
     fun show(settings: PrivacySettings, keepAwake: Boolean) {
@@ -72,7 +69,6 @@ class ShieldWindows(
     fun hide() {
         stopObservingBlurSupport()
         removeZones()
-        hud?.removeCallbacks(fadeHud)
         root?.let { view ->
             view.cancelPendingUnlock()
             runCatching { windowManager.removeViewImmediate(view) }
@@ -136,10 +132,7 @@ class ShieldWindows(
     }
 
     fun flashHud() {
-        val pill = hud ?: return
-        pill.removeCallbacks(fadeHud)
-        pill.animate().alpha(0.95f).setDuration(140).start()
-        pill.postDelayed(fadeHud, 2200L)
+        hud?.flash()
     }
 
     // Windows
@@ -189,7 +182,7 @@ class ShieldWindows(
         val y = (region.top * screenH).toInt()
         val width = ((region.right - region.left) * screenW).toInt()
         val height = ((region.bottom - region.top) * screenH).toInt()
-        val content = buildZoneContent(region)
+        val content = BlurZoneView(service)
         val flags = BASE_FLAGS or
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -313,63 +306,26 @@ class ShieldWindows(
     private fun zoneBackground() = GradientDrawable().apply {
         setColor(frostColor(settings, isBlurAvailable()))
         cornerRadius = dp(18).toFloat()
-        setStroke(dp(1), Color.argb(95, 44, 229, 198))
     }
 
     // Views
 
     private fun buildRoot(): ShieldRoot {
         val view = ShieldRoot()
-        val pill = buildHud()
+        val sign = LockHudView(
+            context = service,
+            trigger = settings.unlockTrigger,
+            stealth = settings.stealthIndicator,
+            onBeaconTap = onUnlockGesture
+        )
         view.addView(
-            pill,
+            sign,
             FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
                 .apply { bottomMargin = dp(46) }
         )
-        hud = pill
+        hud = sign
         return view
     }
-
-    private fun buildHud(): View = TextView(service).apply {
-        text = when (settings.unlockTrigger) {
-            UnlockTrigger.DOUBLE_TAP -> "🔒 قفل فعال • دو ضربه برای بازگشایی"
-            UnlockTrigger.LONG_PRESS -> "🔒 قفل فعال • ۱ ثانیه نگه دارید"
-            UnlockTrigger.FLOATING_BEACON -> "🔒 لمس برای بازگشایی"
-        }
-        setTextColor(Color.parseColor("#E6F4F1"))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-        typeface = vazirFont()
-        gravity = Gravity.CENTER
-        minimumHeight = dp(48)
-        setPadding(dp(18), dp(12), dp(18), dp(12))
-        background = GradientDrawable().apply {
-            setColor(Color.argb(205, 11, 19, 27))
-            cornerRadius = dp(28).toFloat()
-            setStroke(dp(1), Color.argb(120, 44, 229, 198))
-        }
-        alpha = hudRestAlpha()
-        if (settings.unlockTrigger == UnlockTrigger.FLOATING_BEACON) {
-            setOnClickListener { onUnlockGesture() }
-        }
-    }
-
-    private fun hudRestAlpha(): Float = when {
-        !settings.stealthIndicator -> 0.85f
-        settings.unlockTrigger == UnlockTrigger.FLOATING_BEACON -> 0.28f
-        else -> 0f
-    }
-
-    private fun buildZoneContent(region: BlurRegion): View = TextView(service).apply {
-        text = "🔒 ${region.label}"
-        setTextColor(Color.argb(175, 226, 238, 248))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        typeface = vazirFont()
-        gravity = Gravity.CENTER
-    }
-
-    private fun vazirFont(): Typeface =
-        runCatching { ResourcesCompat.getFont(service, R.font.vazirmatn) }.getOrNull()
-            ?: Typeface.DEFAULT
 
     /** Swallows every touch and key, and recognises the gesture that asks to unlock. */
     private inner class ShieldRoot : FrameLayout(service) {

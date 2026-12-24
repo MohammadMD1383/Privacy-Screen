@@ -280,7 +280,6 @@ class PrivacyLockService : AccessibilityService() {
                 scope = scope,
                 storedPinHash = settings.pinHash,
                 hasBiometricOption = canUseBiometric(),
-                isEmergencyNoSecurityMode = false,
                 onUnlocked = ::unlock,
                 onRequestBiometric = {
                     shield.dismissPinPad()
