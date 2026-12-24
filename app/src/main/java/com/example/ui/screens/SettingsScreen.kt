@@ -1,530 +1,403 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Password
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.LockPerson
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Password
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.example.data.PinSecurityManager
 import com.example.data.UnlockTrigger
 import com.example.ui.PrivacyUiState
+import com.example.ui.components.ListGroup
+import com.example.ui.components.MAX_PIN_LENGTH
+import com.example.ui.components.PinEntry
+import com.example.ui.components.PinMessage
+import com.example.ui.components.Section
+import com.example.ui.components.ShapedIcon
+import com.example.ui.components.TitledPage
+import com.example.ui.components.groupRowColors
+import com.example.ui.theme.Appearance
+import com.example.ui.theme.AppearanceStore
+import com.example.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     uiState: PrivacyUiState,
+    appearance: Appearance,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onToggleWallpaperColors: (Boolean) -> Unit,
     onSelectUnlockTrigger: (UnlockTrigger) -> Unit,
     onToggleSeamlessBiometric: (Boolean) -> Unit,
     onToggleStealthIndicator: (Boolean) -> Unit,
     onSaveCustomPin: (String) -> Unit,
     onClearCustomPin: () -> Unit,
-    onOpenOverlaySettings: () -> Unit,
+    onOpenLockServiceSettings: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
+    contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
     val settings = uiState.settings
-    val colorScheme = MaterialTheme.colorScheme
-    var showPinDialog by remember { mutableStateOf(false) }
+    var showPinSheet by rememberSaveable { mutableStateOf(false) }
+    var confirmPinRemoval by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    TitledPage(
+        title = "تنظیمات",
+        subtitle = "قفل چطور باز شود و چه شکلی باشد",
+        contentPadding = contentPadding,
+        modifier = modifier
     ) {
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp)
-            ) {
-                Text(
-                    text = "تنظیمات قفل و امنیت",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colorScheme.onBackground
+        Section(title = "شروع باز کردن", supporting = "روی صفحه‌ی قفل‌شده چه کار کنید تا قفل باز شود") {
+            ListGroup(Modifier.selectableGroup()) {
+                UnlockTrigger.entries.forEachIndexed { i, trigger ->
+                    val selected = settings.unlockTrigger == trigger
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectUnlockTrigger(trigger) },
+                        shapes = ListItemDefaults.segmentedShapes(i, UnlockTrigger.entries.size),
+                        colors = groupRowColors(selectedHighlight = true),
+                        modifier = Modifier
+                            .semantics { role = Role.RadioButton }
+                            .testTag("trigger_${trigger.name.lowercase()}"),
+                        leadingContent = { RadioButton(selected = selected, onClick = null) },
+                        supportingContent = { Supporting(trigger.explanation) }
+                    ) { Headline(trigger.title) }
+                }
+            }
+        }
+
+        Section(title = "باز کردن") {
+            val rows = if (settings.hasCustomPin) 3 else 2
+            ListGroup {
+                SwitchRow(
+                    icon = Icons.Rounded.Fingerprint,
+                    title = "باز شدن بدون تأیید",
+                    body = "همین که چهره یا اثر انگشت شناخته شد، قفل باز می‌شود.",
+                    checked = settings.seamlessBiometric,
+                    onChange = onToggleSeamlessBiometric,
+                    index = 0,
+                    count = rows,
+                    tag = "switch_seamless_biometric"
                 )
-                Text(
-                    text = "نحوه بازگشایی بیومتریک، ژست لمسی و رمز پشتیبان برنامه را شخصی‌سازی کنید.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant
+                ActionRow(
+                    icon = Icons.Rounded.Password,
+                    title = if (settings.hasCustomPin) "تغییر رمز برنامه" else "گذاشتن رمز برنامه",
+                    body = "رمزی جدا از رمز گوشی، برای وقتی که حسگر جواب نمی‌دهد.",
+                    onClick = { showPinSheet = true },
+                    index = 1,
+                    count = rows,
+                    tag = "configure_pin_button"
+                )
+                if (settings.hasCustomPin) {
+                    ActionRow(
+                        icon = Icons.Rounded.Delete,
+                        title = "حذف رمز برنامه",
+                        body = null,
+                        onClick = { confirmPinRemoval = true },
+                        index = 2,
+                        count = rows,
+                        tag = "clear_pin_button",
+                        opensPage = false
+                    )
+                }
+            }
+        }
+
+        Section(title = "ظاهر") {
+            ThemePicker(appearance.themeMode, onSelectThemeMode)
+            val rows = if (AppearanceStore.supportsWallpaperColors) 2 else 1
+            ListGroup(Modifier.padding(top = 12.dp)) {
+                if (AppearanceStore.supportsWallpaperColors) {
+                    SwitchRow(
+                        icon = Icons.Rounded.Palette,
+                        title = "رنگ‌های پس‌زمینه‌ی گوشی",
+                        body = "رنگ برنامه و قفل از تصویر زمینه گرفته می‌شود.",
+                        checked = appearance.useWallpaperColors,
+                        onChange = onToggleWallpaperColors,
+                        index = 0,
+                        count = rows,
+                        tag = "switch_wallpaper_colors"
+                    )
+                }
+                SwitchRow(
+                    icon = Icons.Rounded.VisibilityOff,
+                    title = "پنهان بودن نشان قفل",
+                    body = "نشان قفل فقط وقتی دیده می‌شود که کسی صفحه را لمس کند.",
+                    checked = settings.stealthIndicator,
+                    onChange = onToggleStealthIndicator,
+                    index = rows - 1,
+                    count = rows,
+                    tag = "switch_stealth_indicator"
                 )
             }
         }
 
-        // Unlock Gesture Trigger Section
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-                border = BorderStroke(1.dp, colorScheme.outlineVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.TouchApp,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = "روش فراخوانی قفل‌گشایی روی صفحه",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colorScheme.onSurface
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    UnlockTrigger.entries.forEach { trigger ->
-                        val selected = settings.unlockTrigger == trigger
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onSelectUnlockTrigger(trigger) }
-                                .padding(vertical = 8.dp, horizontal = 4.dp)
-                                .testTag("trigger_${trigger.name.lowercase()}"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selected,
-                                onClick = { onSelectUnlockTrigger(trigger) }
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = trigger.titleFa,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colorScheme.onSurface
-                                )
-                                Text(
-                                    text = trigger.subtitleFa,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+        Section(title = "تنظیمات اندروید") {
+            ListGroup {
+                ActionRow(
+                    icon = Icons.Rounded.AccessibilityNew,
+                    title = "دسترس‌پذیری",
+                    body = "روشن یا خاموش کردن اجازه‌ی قفل لمس",
+                    onClick = onOpenLockServiceSettings,
+                    index = 0,
+                    count = 2,
+                    tag = "open_lock_service_settings"
+                )
+                ActionRow(
+                    icon = Icons.Rounded.LockPerson,
+                    title = "امنیت گوشی",
+                    body = "قفل صفحه، اثر انگشت و چهره",
+                    onClick = onOpenSecuritySettings,
+                    index = 1,
+                    count = 2,
+                    tag = "open_security_settings"
+                )
             }
         }
-
-        // Seamless Biometric & Stealth Mode Section
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-                border = BorderStroke(1.dp, colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Fingerprint,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "بازگشایی آنی و بدون تأیید اضافه (Seamless)",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = "به‌محض تشخیص اثر انگشت یا چهره، بدون نیاز به زدن دکمه تأیید قفل فوراً باز می‌شود.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = settings.seamlessBiometric,
-                            onCheckedChange = onToggleSeamlessBiometric,
-                            modifier = Modifier.testTag("switch_seamless_biometric")
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = colorScheme.tertiary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "به دلیل استاندارد امنیتی اندروید برای جلوگیری از سوءاستفاده، حسگر اثر انگشت زیر نمایشگر فقط از طریق پنجره سیستمی BiometricPrompt فعال می‌شود؛ اما Privacy Screen از پنجره کاملاً شفاف و بدون انیمیشن همراه با تأیید خودکار استفاده می‌کند تا حس یکپارچه‌ای داشته باشد.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.VisibilityOff,
-                            contentDescription = null,
-                            tint = colorScheme.tertiary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "حالت نامحسوس نشانگر قفل (Stealth)",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = "نوار کوچک وضعیت قفل تا زمانی که کسی صفحه را لمس نکند، کاملاً محو و پنهان می‌ماند.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = settings.stealthIndicator,
-                            onCheckedChange = onToggleStealthIndicator,
-                            modifier = Modifier.testTag("switch_stealth_indicator")
-                        )
-                    }
-                }
-            }
-        }
-
-        // Custom Fallback App PIN Vault
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-                border = BorderStroke(1.dp, colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Password,
-                            contentDescription = null,
-                            tint = colorScheme.secondary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "رمز عبور پشتیبان اختصاصی (PIN)",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (settings.hasCustomPin) {
-                                    "فعال است • ذخیره ایمن با هش PBKDF2 و قفل ضدتلاش مکرر"
-                                } else {
-                                    "اختیاری: با کیپد شیشه‌ای مستقیم روی صفحه قفل، بدون پاپ‌آپ سیستمی بازگشایی کنید"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (settings.hasCustomPin) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "رمز فعال است",
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = { showPinDialog = true },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("configure_pin_button")
-                        ) {
-                            Text(if (settings.hasCustomPin) "تغییر رمز PIN" else "تنظیم رمز PIN")
-                        }
-
-                        if (settings.hasCustomPin) {
-                            OutlinedButton(
-                                onClick = onClearCustomPin,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("clear_pin_button")
-                            ) {
-                                Text("حذف رمز", color = colorScheme.error)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // System Settings Quick Links
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 640.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
-                border = BorderStroke(1.dp, colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "میانبرهای تنظیمات سیستم اندروید",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colorScheme.onSurface
-                    )
-
-                    SystemShortcutRow(
-                        icon = Icons.Rounded.Layers,
-                        title = "مجوز نمایش روی سایر برنامه‌ها",
-                        subtitle = "Display over other apps",
-                        onClick = onOpenOverlaySettings,
-                        tag = "shortcut_overlay_settings"
-                    )
-
-                    SystemShortcutRow(
-                        icon = Icons.Outlined.Security,
-                        title = "تنظیمات امنیت، بیومتریک و پین کردن صفحه",
-                        subtitle = "Biometrics, Screen Lock & App Pinning",
-                        onClick = onOpenSecuritySettings,
-                        tag = "shortcut_security_settings"
-                    )
-                }
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(8.dp)) }
     }
 
-    if (showPinDialog) {
-        PinSetupDialog(
-            onDismiss = { showPinDialog = false },
-            onConfirmPin = { pin ->
-                onSaveCustomPin(pin)
-                showPinDialog = false
+    if (showPinSheet) {
+        PinSheet(
+            onDismiss = { showPinSheet = false },
+            onSave = onSaveCustomPin
+        )
+    }
+    if (confirmPinRemoval) {
+        AlertDialog(
+            onDismissRequest = { confirmPinRemoval = false },
+            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            title = { Text("رمز برنامه حذف شود؟") },
+            text = { Text("بعد از این، قفل فقط با اثر انگشت، چهره یا رمز گوشی باز می‌شود.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmPinRemoval = false
+                        onClearCustomPin()
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.testTag("clear_pin_confirm")
+                ) { Text("حذف رمز") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmPinRemoval = false },
+                    shapes = ButtonDefaults.shapes()
+                ) { Text("انصراف") }
             }
         )
     }
 }
 
+private val UnlockTrigger.title: String
+    get() = when (this) {
+        UnlockTrigger.DOUBLE_TAP -> "دو ضربه"
+        UnlockTrigger.LONG_PRESS -> "نگه داشتن انگشت"
+        UnlockTrigger.FLOATING_BEACON -> "زدن نشان قفل"
+    }
+
+private val UnlockTrigger.explanation: String
+    get() = when (this) {
+        UnlockTrigger.DOUBLE_TAP -> "هر جای صفحه، پشت سر هم"
+        UnlockTrigger.LONG_PRESS -> "حدود یک ثانیه، تا اتفاقی باز نشود"
+        UnlockTrigger.FLOATING_BEACON -> "نشان کوچک قفل همیشه پایین صفحه می‌ماند"
+    }
+
 @Composable
-private fun SystemShortcutRow(
+private fun Headline(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
+
+@Composable
+private fun Supporting(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium)
+
+@Composable
+private fun SwitchRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
-    onClick: () -> Unit,
+    body: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    index: Int,
+    count: Int,
     tag: String
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp)
-            .testTag(tag),
+    SegmentedListItem(
+        checked = checked,
+        onCheckedChange = onChange,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        // The switch already shows the state, so the row keeps one colour.
+        colors = groupRowColors(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
-    }
+        modifier = Modifier
+            .semantics { role = Role.Switch }
+            .testTag(tag),
+        leadingContent = { ShapedIcon(icon, shape = MaterialShapes.Cookie4Sided.toShape()) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        supportingContent = { Supporting(body) }
+    ) { Headline(title) }
 }
 
 @Composable
-private fun PinSetupDialog(
-    onDismiss: () -> Unit,
-    onConfirmPin: (String) -> Unit
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    body: String?,
+    onClick: () -> Unit,
+    index: Int,
+    count: Int,
+    tag: String,
+    opensPage: Boolean = true
 ) {
-    var pin by remember { mutableStateOf("") }
-    var confirmPin by remember { mutableStateOf("") }
-    var errorText by remember { mutableStateOf<String?>(null) }
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        colors = groupRowColors(),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.testTag(tag),
+        leadingContent = { ShapedIcon(icon, shape = MaterialShapes.Cookie4Sided.toShape()) },
+        trailingContent = {
+            if (opensPage) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+            }
+        },
+        supportingContent = body?.let { { Supporting(it) } }
+    ) { Headline(title) }
+}
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("تنظیم رمز پشتیبان (۴ تا ۸ رقم)") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "این رمز با الگوریتم PBKDF2-HMAC-SHA256 به‌صورت ایمن ذخیره می‌شود و به عنوان جایگزین بیومتریک در کیپد شیشه‌ای قابل استفاده است.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { value ->
-                        if (value.length <= 8 && value.all { it in '0'..'9' }) {
-                            pin = value
-                            errorText = null
-                        }
-                    },
-                    label = { Text("رمز جدید") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("pin_input_field")
-                )
-                OutlinedTextField(
-                    value = confirmPin,
-                    onValueChange = { value ->
-                        if (value.length <= 8 && value.all { it in '0'..'9' }) {
-                            confirmPin = value
-                            errorText = null
-                        }
-                    },
-                    label = { Text("تکرار رمز جدید") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("pin_confirm_field")
-                )
-                errorText?.let { err ->
-                    Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    when {
-                        !PinSecurityManager.isValidPinFormat(pin) -> {
-                            errorText = "رمز باید بین ۴ تا ۸ رقم عددی باشد."
-                        }
-                        pin != confirmPin -> {
-                            errorText = "رمز وارد شده با تکرار آن مطابقت ندارد."
-                        }
-                        else -> onConfirmPin(pin)
-                    }
-                },
-                modifier = Modifier.testTag("save_pin_confirm_button")
-            ) {
-                Text("ذخیره رمز")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("انصراف")
-            }
-        }
+@Composable
+private fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    val modes = listOf(
+        ThemeMode.SYSTEM to "مثل گوشی",
+        ThemeMode.LIGHT to "روشن",
+        ThemeMode.DARK to "تیره"
     )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        modifier = Modifier.selectableGroup()
+    ) {
+        modes.forEachIndexed { i, (mode, label) ->
+            ToggleButton(
+                checked = selected == mode,
+                onCheckedChange = { onSelect(mode) },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+                    .semantics { role = Role.RadioButton }
+                    .testTag("theme_${mode.name.lowercase()}")
+            ) { Text(label, style = MaterialTheme.typography.titleSmall) }
+        }
+    }
+}
+
+/** Enter a new PIN, then the same one again, on the keypad that later unlocks the screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PinSheet(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Kept out of saved state on purpose: a half-typed PIN should not be written to disk.
+    var first by remember { mutableStateOf<String?>(null) }
+    var typed by remember { mutableStateOf("") }
+    var mismatches by remember { mutableStateOf(0) }
+    var showMismatch by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
+        ) {
+            Text(
+                text = if (first == null) "رمز تازه" else "دوباره همان رمز",
+                style = MaterialTheme.typography.headlineMediumEmphasized
+            )
+            PinEntry(
+                length = typed.length,
+                message = PinMessage(
+                    text = when {
+                        showMismatch -> "دو رمز یکی نبودند. از اول وارد کنید."
+                        first == null -> "۴ تا ۸ رقم انتخاب کنید."
+                        else -> "برای اطمینان یک بار دیگر وارد کنید."
+                    },
+                    isError = showMismatch,
+                    errorCount = mismatches
+                ),
+                checking = false,
+                onDigit = {
+                    showMismatch = false
+                    if (typed.length < MAX_PIN_LENGTH) typed += it
+                },
+                onBackspace = { typed = typed.dropLast(1) },
+                onSubmit = {
+                    when (first) {
+                        null -> first = typed
+                        typed -> {
+                            onSave(typed)
+                            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                        }
+                        else -> {
+                            first = null
+                            showMismatch = true
+                            mismatches++
+                        }
+                    }
+                    typed = ""
+                }
+            )
+        }
+    }
 }

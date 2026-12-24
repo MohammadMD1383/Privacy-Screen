@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 data class DeviceCapabilitiesState(
-    val canDrawOverlays: Boolean = false,
+    val isLockServiceEnabled: Boolean = false,
     val hasNotificationPermission: Boolean = true,
     val hasBiometricEnrolled: Boolean = false,
     val isDeviceSecure: Boolean = false,
@@ -272,7 +272,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         return DeviceCapabilitiesState(
-            canDrawOverlays = canOverlay,
+            isLockServiceEnabled = canOverlay,
             hasNotificationPermission = hasNotif,
             hasBiometricEnrolled = hasBio,
             isDeviceSecure = isSecure,
