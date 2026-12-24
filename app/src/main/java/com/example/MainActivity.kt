@@ -1,6 +1,5 @@
 package com.example
 
-import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
@@ -11,10 +10,8 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -136,17 +133,6 @@ private fun PrivacyScreenApp(
         viewModel.refreshCapabilities()
     }
 
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        viewModel.refreshCapabilities()
-        if (granted) {
-            viewModel.postMessage("مجوز اعلان وضعیت سپر فعال شد.")
-        } else {
-            viewModel.postMessage("مجوز اعلان رد شد؛ سرویس همچنان با مجوز نمایش روی اپ‌ها کار می‌کند.")
-        }
-    }
-
     LaunchedEffect(uiState.snackbarMessage) {
         val message = uiState.snackbarMessage
         if (message != null) {
@@ -155,23 +141,20 @@ private fun PrivacyScreenApp(
         }
     }
 
-    val openOverlayPermission: () -> Unit = {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}")
-        )
-        runCatching { context.startActivity(intent) }
+    val openAccessibilitySettings: () -> Unit = {
+        runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             .onFailure {
-                viewModel.postMessage("تنظیمات مجوز نمایش روی اپ‌ها در این دستگاه در دسترس نبود.")
+                viewModel.postMessage("تنظیمات دسترس‌پذیری در این دستگاه باز نشد.")
             }
     }
 
-    val requestNotificationPermission: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            viewModel.postMessage("اعلان‌ها در این نسخه اندروید به‌صورت پیش‌فرض فعال هستند.")
-        }
+    // Where Android 13+ hides "Allow restricted settings" for apps installed from an APK.
+    val openAppInfo: () -> Unit = {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        )
+        runCatching { context.startActivity(intent) }
     }
 
     val requestAddQuickTile: () -> Unit = {
@@ -288,8 +271,8 @@ private fun PrivacyScreenApp(
                             uiState = uiState,
                             onActivateShield = viewModel::activateShield,
                             onUnlockShield = viewModel::requestUnlock,
-                            onRequestOverlayPermission = openOverlayPermission,
-                            onRequestNotificationPermission = requestNotificationPermission,
+                            onOpenAccessibilitySettings = openAccessibilitySettings,
+                            onOpenAppInfo = openAppInfo,
                             onRequestAddQuickTile = requestAddQuickTile,
                             onOpenSecuritySettings = openSecuritySettings,
                             onSelectTimeout = viewModel::setTimeoutOption,
@@ -321,7 +304,7 @@ private fun PrivacyScreenApp(
                             onToggleStealthIndicator = viewModel::setStealthIndicator,
                             onSaveCustomPin = viewModel::saveCustomPin,
                             onClearCustomPin = viewModel::clearCustomPin,
-                            onOpenOverlaySettings = openOverlayPermission,
+                            onOpenAccessibilitySettings = openAccessibilitySettings,
                             onOpenSecuritySettings = openSecuritySettings
                         )
                     }
